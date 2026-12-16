@@ -1,0 +1,384 @@
+% Modelling X-ray sources for X-ray interferometry. I. Low-mass X-ray binaries
+%
+% First paper of a planned series of short model papers. Each paper in the series keeps
+% the same skeleton so they read (and are written) as a set:
+%   1  Introduction           why this source class, what an XRI could add
+%   2  Simulation framework   xrimodel scene -> XRISALIS observation (shared text; keep short
+%                             and point to paper I once it exists)
+%   3  Physical model         geometry, emission components, variability, simplifications
+%   4  Targets                parameter table with references, angular and light-travel scales
+%   5  Observables            what the instrument measures: imaging, timing, astrometry, ...
+%   6  Requirements/outlook   what an interferometer would need, scaling relations
+%   7  Conclusions
+% Model parameters are rounded, representative values (Section 4), not fits to individual
+% sources (lmxrbs_xri.models: BH_MODEL, NS_MODEL). Figures (PDF) and numbers come from
+%   python paper/make_figures.py        (writes figures/*.pdf and figures/numbers.txt)
+%   python paper/make_schematic.py      (figures/schematic.pdf)
+% with the bundled 10-baseline XRISALIS array, except two things still from the original
+% source parameters (notebooks 01-02): TODO the campaign (Fig. campaign, still a PNG, and its
+% fitted amplitudes; run scripts/simulate_campaign.py --targets bh ns, then
+% make_figures.py --stages campaign numbers) and the CCF numbers in the timing section.
+% Lines marked TODO need a decision or a check.
+
+\documentclass[fleqn,usenatbib]{mnras}
+
+% MNRAS is set in Times font
+\usepackage{newtxtext,newtxmath}
+\usepackage[T1]{fontenc}
+
+% Sort "van X" and "de Y" by surname in the bibliography (from mnras_template.tex)
+\DeclareRobustCommand{\VAN}[3]{#2}
+\let\VANthebibliography\thebibliography
+\def\thebibliography{\DeclareRobustCommand{\VAN}[3]{##3}\VANthebibliography}
+
+\usepackage{graphicx}
+\usepackage{amsmath}
+% hyperref is loaded by mnras.cls
+
+\newcommand{\uas}{\ensuremath{\mu\mathrm{as}}}
+\newcommand{\bh}{BH model}   % black hole LMXB model
+\newcommand{\ns}{NS model}   % neutron star LMXB model
+\newcommand{\xrimodel}{\texttt{xrimodel}}
+\newcommand{\xrisalis}{\textsc{XRISALIS}}
+\newcommand{\rg}{\ensuremath{r_\mathrm{g}}}
+
+\title[X-ray interferometry models I: LMXBs]{Modelling X-ray sources for X-ray interferometry -- I. Low-mass X-ray binaries}
+
+\author[B. J. Ricketts et al.]{
+B.~J.~Ricketts,$^{1}$\thanks{E-mail: benjaminricketts5@gmail.com}
+% TODO: co-authors (XRISALIS developers)
+\\
+$^{1}$TODO: affiliation
+}
+
+\date{Accepted XXX. Received YYY; in original form ZZZ}
+\pubyear{\the\year{}}
+
+\begin{document}
+\label{firstpage}
+\pagerange{\pageref{firstpage}--\pageref{lastpage}}
+\maketitle
+
+\begin{abstract}
+X-ray interferometers promise micro-arcsecond imaging, but the compact sources likely to be observed first are themselves only tens of micro-arcseconds across. This paper starts a series of short model papers, each setting up physically motivated sky models of one class of X-ray source and asking what an X-ray interferometer could measure. Here we model two low-mass X-ray binaries, one with a black hole and one with a neutron star, with parameters and spectra representative of observed systems. Each is built with \xrimodel\ as a Roche-lobe-filling donor, a flared outer disc and a variable point-like corona whose light is reflected by the donor and disc with the appropriate light-travel delays. We observe them with the \xrisalis\ simulator through a ten-baseline (0.05--1\,m) array. Both binaries ($\sim$15--50\,\uas\ separations) are unresolved by its $\sim$190\,\uas\ beam. The donor reflects $\sim$1.5--2 per cent of the corona's 5.9--7\,keV photons at orbital phase 0.5, echoing its variability with delays of up to $\sim$85\,s (neutron star) and $\sim$390\,s (black hole). The resulting shift of the Fe-band centroid is $\la$0.2\,\uas; with per-photon precisions of $\sim$450--600\,\uas, detecting the orbital pattern at 3$\sigma$ needs $\sim$3--4.5\,Ms over eight orbital phases, and a simulated $8\times100$\,ks campaign does not detect it, as forecast. Resolving these binaries needs Fe-band effective area on $\ga$1--3\,m baselines; the astrometric route needs per-photon precision closer to the diffraction limit and sub-0.1\,\uas\ band-to-band stability.
+\end{abstract}
+
+\begin{keywords}
+X-rays: binaries -- instrumentation: interferometers -- techniques: high angular resolution -- accretion, accretion discs -- stars: black holes -- stars: neutron
+\end{keywords}
+
+%--------------------------------------------------------------------------------------------
+\section{Introduction}
+\label{sec:intro}
+
+X-ray interferometry could reach angular resolutions of micro-arcseconds or better, enough in principle to image the environments of accreting compact objects directly \citep[e.g.][]{Uttley2021}. % TODO: XRI concept and mission references
+Turning that promise into observing cases needs realistic models of sources that say what emits where on the sky, with what spectrum, and how it changes in time, and a simulator that turns those models into the events an interferometer records.
+
+This paper is the first of a series. Each paper sets up physically motivated models of one source class, documents their physical setup, and asks what a given interferometer configuration can and cannot measure, keeping the papers short and the models public so that they can be reused as instrument concepts change. The models are built with \xrimodel\ and observed with the \xrisalis\ simulator (Section~\ref{sec:framework}).
+
+We start with low-mass X-ray binaries (LMXBs). They are among the brightest X-ray sources in the sky, and their geometry (a compact object, its accretion disc and a donor star filling its Roche lobe) is known well enough from optical and radio work to build realistic scenes. The donor reflects part of the X-rays from the inner accretion flow: that reflection marks the donor's position on the sky, and arrives later than the direct light by a delay that changes around the orbit. We build one black hole and one neutron star system, with parameters and spectra representative of observed LMXBs but rounded so that neither stands for an individual source. Neither has a strong donor wind; wind-fed systems are left for a later paper in the series.
+
+The binaries are tens of \uas\ across, smaller than the beam of the array we simulate. We therefore ask which of their properties are still measurable: images (Section~\ref{sec:imaging}), the donor's echo in time (Section~\ref{sec:timing}), and the shift of the Fe-band centroid towards the donor (Section~\ref{sec:astrometry}). Section~\ref{sec:requirements} turns the results into requirements for an interferometer.
+
+%--------------------------------------------------------------------------------------------
+\section{Simulation framework}
+\label{sec:framework}
+
+The papers in this series share one framework: a source is described as a time-dependent sky model with \xrimodel, and the model is observed with the \xrisalis\ interferometer simulator. We describe \xrimodel\ here in some detail, since later papers will refer back to this section. % TODO: xrimodel reference / version (this paper uses the version of 4 Nov 2026)
+
+\subsection{Sky models}
+\label{sec:skymodels}
+
+An \xrimodel\ model is a list of \emph{layers}. Each layer is a map of photon flux on a sky grid, with a spectrum and, optionally, a \emph{driver}: a light curve that modulates the layer's flux in time. Most layers produced in this paper are spectral maps: each pixel $p$ carries a photon flux before absorption, $N_p$, a rest-frame spectral template, an energy shift $G_p=E_\mathrm{obs}/E_\mathrm{rest}$ (Doppler and gravitational), a fractional broadening for unresolved velocity spread, a light-travel delay $\tau_p$ relative to the driver, an absorbing column $N_{\mathrm{H},p}$ and an electron column $N_{\mathrm{e},p}$ that removes photons from the line of sight by Klein--Nishina scattering. Point sources are layers of one pixel. The sky grid may be regular or adaptive (a quadtree refined where the model has structure), so that a micro-arcsecond binary and its compact object can share one model without a uniformly fine grid.
+
+Drivers are either tabulated light curves or power spectra. A power spectrum is realised as a light curve with the method of \citet{TimmerKoenig1995}, by default exponentiated to give a log-normal light curve, and all layers that share a driver see the same realisation, each delayed by its own $\tau_p$. Photons are drawn from each pixel as an inhomogeneous Poisson process of rate $N_p A\,D(t-\tau_p)$, with $A$ the collecting area and $D$ the driver, using thinning \citep{LewisShedler1979}; their energies are drawn from the template, shifted by $G_p$ and broadened, and removed with the probability set by the pixel's absorbing and electron columns.
+
+Models are written to an extended SIMPUT file \citep{Schmid2013}. Each layer is a row of the standard source catalogue, with its exact form (the per-pixel planes above, or a photon list) in a further extension, and a separable approximation (one spectrum and one image) in the standard columns, so that SIMPUT-only tools such as SIXTE \citep{Dauser2019} still read the correct flux, spectrum and band image.
+
+\subsection{Scene primitives}
+\label{sec:primitives}
+
+Layers can be written directly, but physically motivated models are easier to build in three dimensions. \xrimodel\ describes a \emph{scene} in a Cartesian frame with a given inclination, sky orientation and distance, built from three kinds of primitive:
+\begin{enumerate}
+  \item \emph{Lamps}: point X-ray sources with a spectrum, a velocity and a driver. A lamp appears in the image, absorbed by the column in front of it, and illuminates the rest of the scene with its unabsorbed photon luminosity. Several lamps can illuminate one scene, and an emitting volume can act as an extended illuminator, represented by a set of point illuminators drawn from its emissivity.
+  \item \emph{Bodies}: opaque solids, defined implicitly by an inside test and an outward field whose gradient gives the surface normal, with a bulk or rotational velocity field. The front-most body along a line of sight hides everything behind it. The visible surface reflects the light of each illuminator, either as neutral reflection or with the incident spectrum (for ionised surfaces), and may emit its own light. The available bodies are a sphere (with emitting spots), a Roche-lobe-filling star, a flared disc and a torus.
+  \item \emph{Volumes}: optically thin gas, described by a hydrogen density field and a velocity field. A volume absorbs (neutral, ionised above a threshold ionisation parameter, or not at all), electron-scatters the illuminators' light, with optional emission lines whose yields are set relative to the scattered photons, and may emit its own light. Any volume can be clumped while conserving its mean density. The available volumes are a $\beta$-law stellar wind (optionally focused towards a companion), a power-law shell, a gas torus, a bicone, a jet and a coronal loop.
+\end{enumerate}
+User-defined bodies and volumes can be given as functions of position. Presets assemble primitives into common systems; the X-ray binary used in this paper is a Roche-lobe donor, a flared disc and two lamps (the corona and the unresolved thermal disc), with an optional donor wind and accretion-disc corona, neither of which we use here (Section~\ref{sec:model}).
+
+\subsection{Rendering by ray marching}
+\label{sec:raymarch}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\columnwidth]{figures/schematic}
+  \caption{An \xrimodel\ scene, cut through the plane that contains the line of sight (not to scale): a lamp (the corona), two bodies (a Roche-lobe donor and a flared disc) and an optically thin volume. Rays run towards the observer; the front-most body crossed (square) hides the rest of the ray (dotted). Samples are spread along each ray (black) and clustered inside volumes (blue). Light reaches each sample from the lamp over the distance $d$ (dashed), with the column and shadowing along that path read from a grid around the lamp; at a surface, reflection depends on the cosines of the incidence and emission angles, $\mu_\mathrm{i}$ and $\mu_\mathrm{e}$.}
+  \label{fig:schematic}
+\end{figure}
+
+A scene is turned into layers by ray marching along the line of sight (Fig.~\ref{fig:schematic}). Each pixel of the sky grid is sampled by several sub-pixel rays $\vec p(s)=\vec p_0+s\,\hat{\vec n}$, with $\hat{\vec n}$ the direction to the observer. Along each ray the renderer:
+\begin{enumerate}
+  \item finds the front-most body surface, by sampling each body within its bounding volume and refining the crossing by bisection; everything behind it is hidden;
+  \item samples the volumes in front of that surface, with coarse samples along the whole ray plus fine samples within each volume, clustered towards its densest part, and accumulates the absorbing and electron columns in front of every sample;
+  \item adds the light of every illuminator scattered by the gas at each sample, and reflected by the visible surface;
+  \item adds the bodies' and volumes' own emission.
+\end{enumerate}
+The scattered light from a sample at distance $d$ from an illuminator with photon luminosity $\dot N$ is, per unit path length and solid angle,
+\begin{equation}
+  \frac{\mathrm{d}I}{\mathrm{d}s} = n_\mathrm{e}\,\sigma_\mathrm{T}\,\frac{\dot N\,f_\mathrm{lit}}{4\upi d^2}\,\frac{1}{4\upi},
+  \label{eq:scatter}
+\end{equation}
+that is, single, isotropic Thomson scattering in optically thin gas, with $f_\mathrm{lit}$ the fraction of the illuminator's light that reaches the sample unblocked by bodies, and with special-relativistic Doppler and beaming factors for moving illuminators and gas. Each contribution carries the light-travel delay
+\begin{equation}
+  \tau = \frac{d - \vec d\cdot\hat{\vec n}}{c} - \frac{\vec r_\mathrm{L}\cdot\hat{\vec n}}{c},
+  \label{eq:delay_general}
+\end{equation}
+relative to light leaving the frame origin, where $\vec d$ runs from the illuminator at $\vec r_\mathrm{L}$ to the sample, and the absorbing and electron columns both in front of the sample and between it and the illuminator. To avoid tracing a second set of rays from every sample to every illuminator, those columns, and whether a body blocks the path, are read from a spherical grid around each illuminator (logarithmic in radius) that is computed once per scene. Surfaces reflect with the angular law $\mu_\mathrm{i}/(\mu_\mathrm{i}+\mu_\mathrm{e})$, with $\mu_\mathrm{i}$ and $\mu_\mathrm{e}$ the cosines of the incidence and emission angles, and a neutral-reflection spectrum \citep[\texttt{pexmon};][]{Nandra2007} tabulated in bins of $\mu_\mathrm{e}$; shadowing of a surface by other bodies is checked along the segment to the illuminator.
+
+The contributions of all sub-pixel rays are combined into the per-pixel planes of Section~\ref{sec:skymodels}: photon flux, flux-weighted energy shift, its spread, delay and columns. Since one pixel can see gas behind very different columns, scattered light is split into separate layers by the absorbing column in front of it, so that each layer's absorption is accurate. The treatment assumes optically thin, singly scattered light; the renderer warns where the electron-scattering optical depth along a ray becomes large. A scene renders one instant: orbital motion is followed by rendering the scene at a sequence of phases.
+
+% TODO (Ben): dust scattering is not in xrimodel as of 4 Nov 2026 (volumes absorb and
+% electron-scatter only). If it has been added since, describe the grain model, the
+% scattering phase function and its energy dependence here, next to equation (scatter).
+
+\subsection{Instrument}
+\label{sec:instrument}
+
+\xrisalis\ simulates the photons through an X-ray interferometer: each photon is assigned to a baseline according to the effective area, given a fringe position that depends on its sky position and energy, and given a detected energy through the response matrix. Images are reconstructed from the events, and source positions are measured directly from the photons' fringe phases (Section~\ref{sec:astrometry}). % TODO: XRISALIS reference
+We use the array bundled with \xrisalis: ten baselines from 0.05 to 1\,m, with a beam of $\sim$190\,\uas. Its effective area falls steeply above a few keV (Fig.~\ref{fig:spectra}); in the 5.9--7\,keV Fe band only the four shortest baselines ($\le$0.37\,m) contribute. % TODO: describe the bundled ARF/RMF (detector, energy resolution, total area)
+
+\paragraph*{Code.}
+The models and analysis of this paper are in the \texttt{lmxrbs-xri} repository, which depends on \xrimodel\ and \xrisalis\ without modifying them; all numbers can be regenerated from its notebooks (see Data Availability).
+
+%--------------------------------------------------------------------------------------------
+\section{Physical model}
+\label{sec:model}
+
+\subsection{Geometry}
+
+Each binary consists of a compact object of mass $M_1$ and a donor of mass $M_2$ on a circular orbit of period $P$, with separation $a$ from Kepler's third law. The orbit is inclined by $i$ to the line of sight, and the ascending node lies at position angle $\Omega$ east of north. The orbital phase $\phi$ is zero at superior conjunction of the compact object (compact object behind the donor).
+
+The donor fills 99~per~cent of its Roche lobe (volume-equivalent radius). % TODO: confirm which Roche-lobe approximation xrimodel uses (Eggleton 1983?)
+The accretion disc is flared with $H/R = 0.1$, extends from $10^4\,\rg$ to about three quarters of the compact object's Roche lobe ($2\times10^6\,\rg$ for the \bh, $2.5\times10^6\,\rg$ for the \ns; Table~\ref{tab:targets}), and shadows the donor where it lies between the donor and the corona. The inner disc ($<10^4\,\rg$) is unresolved at any baseline considered here and is included only through its spectrum, at the compact object's position. The sky grid is refined towards the compact object, across the disc and over the donor's face.
+
+\subsection{Emission components}
+
+In terms of the primitives of Section~\ref{sec:primitives}, the corona and the thermal disc are lamps, the donor is a Roche-lobe body and the outer disc a flared-disc body; the scene renders into four layers:
+\begin{enumerate}
+  \item the \emph{corona}: a point source at the compact object, which illuminates the donor and the disc and carries all of the variability (Section~\ref{sec:variability});
+  \item the \emph{thermal disc}: a multi-colour disc blackbody plus the broad Fe line from the inner disc, both unresolved at the compact object and constant;
+  \item the \emph{donor's reflection}: the corona's light reprocessed by the side of the donor facing the compact object, following the corona's light curve with the light-travel delay of each surface element;
+  \item the \emph{outer disc's reflection}: likewise, for the flared outer disc.
+\end{enumerate}
+All emission is absorbed by the interstellar column $N_\mathrm{H}$. % TODO: name xrimodel's absorption model and abundance/cross-section tables (XSPEC prints angr/vern)
+For a power-law corona the reflected spectrum is that of neutral reflection \citep[\texttt{pexmon};][]{Nandra2007}, % TODO: confirm pexmon vs pexrav (Magdziarz & Zdziarski 1995 is printed)
+with the reflected fraction set by the solid angle and illumination of each surface element.
+
+\subsection{Light-travel delays}
+
+A surface element at distance $r$ from the compact object, at orbital phase $\phi$, responds to the corona's light after a delay
+\begin{equation}
+  \tau = \frac{r}{c}\left(1 - \sin i \cos 2\pi\phi\right)
+  \label{eq:delay}
+\end{equation}
+for an element on the line joining the two stars, a special case of equation~(\ref{eq:delay_general}) with the corona at the frame origin. For the donor's centre, $r=a$: the echo is shortest at $\phi=0$ and longest at $\phi=0.5$. Because the reflection comes from the face looking at the compact object, its delays are somewhat shorter than for the donor's centre (Fig.~\ref{fig:reflection}). The disc's reflection has a broad response that does not change with phase.
+
+\subsection{Variability}
+\label{sec:variability}
+
+The corona's light curve is a realisation of a Gaussian process with a given power spectrum (exponentiated to a log-normal light curve), and the reflecting layers respond linearly to it. For the \bh\ we use two zero-centred Lorentzians of half-width 0.05\,Hz (15~per~cent rms) and 2\,Hz (10~per~cent rms), realised from $10^{-5}$ to 4\,Hz. For the \ns\ we use very-low-frequency noise typical of bright Z sources: in the brighter state a power law of index 1.6 and 4.5~per~cent rms (0.001--1\,Hz), and in the fainter state a power law of index 1.0 and 1~per~cent rms with a 5.5\,Hz normal-branch oscillation (1.5~per~cent rms), realised above 1\,mHz. % TODO: generic Z-source variability reference (e.g. Hasinger & van der Klis 1989) % TODO: check whether the GP/log-normal description matches xrimodel's PSDDriver exactly
+
+\subsection{Simplifications}
+
+The models are deliberately simple. The thermal disc emission neither varies nor illuminates the donor; the broad inner-disc Fe line is constant; there is no donor wind, no disc wind and no accretion disc corona; the donor's own optical/UV emission and any X-ray heating of its surface are not modelled beyond reflection; and the reflection is linear in the illuminating light curve. For the \ns, whose illuminating spectrum is a Comptonised boundary-layer component rather than a power law, the reflection uses an approximate template from \xrimodel\ rather than \texttt{pexmon}. In the \bh\ we model the Comptonised component as a power law, which overestimates its photons below $\sim$2\,keV; these are hidden from the observer by the large $N_\mathrm{H}$ but do illuminate the donor.
+
+%--------------------------------------------------------------------------------------------
+\section{Model systems}
+\label{sec:targets}
+
+The two models are not fits to individual sources. We choose parameters typical of the observed population, rounded so that they describe realistic systems without standing for any one of them; Table~\ref{tab:targets} lists them and Table~\ref{tab:scales} the resulting scales. The orientations on the sky ($\Omega$) are arbitrary.
+
+\paragraph*{Black hole model.}
+A long-period system ($P=34$\,d) with a $\sim$11\,M$_\odot$ black hole and a low-mass giant donor, at 9\,kpc behind a large Galactic column ($N_\mathrm{H}=4\times10^{22}$\,cm$^{-2}$), seen at 65\degr. We place it in a bright, soft state: a disc blackbody with $T_\mathrm{in}\approx1.8$\,keV and a broad Fe line at 6.6\,keV ($\sigma=0.6$\,keV), together with a steep power law ($\Gamma=2.4$, $10^{-8}$\,erg\,s$^{-1}$\,cm$^{-2}$ in 2--10\,keV, unabsorbed) from the Comptonised part of the disc emission, which we use as the corona.
+
+\paragraph*{Neutron star model.}
+A bright Z source: a 1.7\,M$_\odot$ neutron star with a 0.6\,M$_\odot$ subgiant donor in a 10\,d orbit at 7\,kpc, seen at 60\degr. Its horizontal-branch spectrum has a disc blackbody ($T_\mathrm{in}\approx0.6$\,keV, $\sim$$8\times10^{-9}$\,erg\,s$^{-1}$\,cm$^{-2}$), a Comptonised component (\texttt{compTT}: $kT_0\approx0.9$\,keV, $kT_e=3$\,keV, $\tau=4$; $\sim$$2\times10^{-8}$\,erg\,s$^{-1}$\,cm$^{-2}$), which acts as the corona, and a broad Fe line at 6.4\,keV ($\sigma=1$\,keV), all in 0.5--10\,keV. % TODO: generic reference for Z-source spectral decomposition
+
+\begin{table}
+  \caption{Model parameters.}
+  \label{tab:targets}
+  \centering
+  \begin{tabular}{lcc}
+    \hline\hline
+    & \bh & \ns \\
+    \hline
+    Compact object & black hole & neutron star \\
+    $D$ (kpc) & 9 & 7 \\
+    $M_1$ ($M_\odot$) & 11 & 1.7 \\
+    $M_2$ ($M_\odot$) & 0.5 & 0.6 \\
+    $P$ (d) & 34 & 10 \\
+    $i$ (\degr) & 65 & 60 \\
+    $\Omega$ (\degr) & 50 & 0 \\
+    $N_\mathrm{H}$ ($10^{22}$\,cm$^{-2}$) & 4 & 0.2 \\
+    $R_\mathrm{out}$ ($10^6\,\rg$) & 2 & 2.5 \\
+    Corona & PL, $\Gamma=2.4$ & \texttt{compTT} \\
+    \hline
+  \end{tabular}
+  \par\vspace{2pt}\parbox{\columnwidth}{\footnotesize\textit{Notes.} $\Omega$: position angle of the ascending node (arbitrary). $R_\mathrm{out}$: outer radius of the disc; PL: power law. Both discs start at $10^4\,\rg$ and have $H/R=0.1$; both donors fill 99~per~cent of their Roche lobes.}
+\end{table}
+
+\begin{table}
+  \caption{Angular and light-travel scales.}
+  \label{tab:scales}
+  \centering
+  \begin{tabular}{lcc}
+    \hline\hline
+    & \bh & \ns \\
+    \hline
+    Separation $a$ (\uas) & 52 & 17 \\
+    $a/c$ (s) & 230 & 60 \\
+    Donor radius (\uas) & 8 & 5 \\
+    $R_\mathrm{L,1}$ (\uas) & 33 & 8 \\
+    $R_\mathrm{L,1}$ ($10^6\,\rg$) & 2.7 & 3.4 \\
+    $R_\mathrm{out}$ (\uas) & 24 & 6 \\
+    Donor echo delay (s) & $\sim$10--390 & $\sim$2--85 \\
+    \hline
+  \end{tabular}
+  \par\vspace{2pt}\parbox{\columnwidth}{\footnotesize\textit{Notes.} $R_\mathrm{L,1}$: Roche lobe of the compact object (volume-equivalent radius); $R_\mathrm{out}$: outer radius of the disc. The echo delay is the flux-weighted delay of the donor's reflection between phases 0 and 0.5. For comparison, the beam of the simulated array is $\sim$190\,\uas.}
+\end{table}
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figures/spectra}
+  \caption{Spectral components of the \bh\ (left) and the \ns\ (right): the corona (the illuminating, variable component), the thermal disc with the broad inner-disc Fe line, and the total after interstellar absorption. The dotted curve (right axis) is the effective area of the simulated array, summed over baselines.}
+  \label{fig:spectra}
+\end{figure*}
+
+%--------------------------------------------------------------------------------------------
+\section{What an X-ray interferometer measures}
+\label{sec:observables}
+
+\subsection{The donor's reflection}
+
+Fig.~\ref{fig:reflection} shows the donor's reflection around the orbit. At $\phi=0.5$, when the lit face points towards us, the donor returns $\sim$0.04~per~cent of the corona's photons in the \bh\ and $\sim$0.3~per~cent in the \ns, whose donor fills a larger fraction of the orbit (Roche lobe $0.29a$ against $0.16a$). In the 5.9--7\,keV band the two are similar, $\sim$2 and $\sim$1.5~per~cent, because the reflected spectrum is hard: most of the \bh's steep power-law photons fall below a few keV, where the donor absorbs rather than reflects them. The outer disc reflects $\sim$3~per~cent of the corona at every phase in both systems.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figures/donor_reflection_delay}
+  \caption{The donor's reflection around the orbit. Left: reflected flux relative to the corona, in all photons (solid) and in 5.9--7\,keV (dashed). Right: flux-weighted delay of the donor's reflection, with the range across its lit face (shaded), and equation~(\ref{eq:delay}) for the donor's centre (dotted).}
+  \label{fig:reflection}
+\end{figure*}
+
+\subsection{Imaging}
+\label{sec:imaging}
+
+Neither binary is resolved by the simulated array (Fig.~\ref{fig:images}). With all the light, the reconstruction is the dirty beam of a point source at the compact object: the reflected light is a few per cent of the total and mostly the disc's, centred on the compact object. Reconstructing the donor's reflection on its own (possible only in simulation) gives a beam-sized image centred within a few \uas\ of the donor's position, as predicted by convolving the model with the dirty beam. In a real observation the corona's photons outnumber the donor's by $\sim$300 (\ns) to $\sim$3000 (\bh), and the centroid of all the light moves by only $\sim$0.01--0.02\,\uas.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figures/images_bh_model}
+  \caption{The \bh\ at orbital phase 0.5 on the sky. Left: model surface brightness of the reflected light (top: donor and disc; bottom: donor alone); the plus marks the compact object and the cross the donor's centre. Middle: \xrisalis\ reconstructions of all the light (0.2\,ks, top) and of the donor's reflection alone (100\,ks, bottom). Right: the model convolved with the dirty beam of a point source with the same spectrum, reconstructed in the same way.}
+  \label{fig:images}
+\end{figure*}
+
+\subsection{Timing: the donor's echo}
+\label{sec:timing}
+
+For timing, the interferometer is a photon counter, so this observable is not specific to interferometry. The donor's reflection echoes the corona's variability with the delay of equation~(\ref{eq:delay}); measuring how the echo moves with phase gives $a\sin i$ in light-seconds without resolving anything. We predict the cross-correlation function (CCF) between a continuum band (3--5\,keV for the \bh, which is absorbed below $\sim$2\,keV; 1--4\,keV for the \ns) and the Fe band for a linear response to the driving light curve, including Poisson noise for the array's count rates and the segment averaging used to measure CCFs from data. The direct light dominates the CCF at zero lag and the donor's echo is a small shoulder that moves with phase. The difference between the CCFs at phases 0.5 and 0 peaks at $\sim$0.005 (at $\sim$85\,s) for the \ns\ in its brighter state and at $\sim$0.002 (at $\sim$390\,s) for the \bh, against an error of $\sim$0.005--0.006 per lag for 100\,ks. Detecting the echo with this effective area therefore needs Ms-scale exposures, though fitting the whole shoulder at several phases does better than a single lag. A larger-area timing instrument could do the same measurement. % TODO: replace with exposure from simulated light curves once the timing notebook exists
+
+\subsection{Spectro-astrometry}
+\label{sec:astrometry}
+
+What an interferometer adds is the position of each photon. Because the donor's reflection is a larger share of the Fe-band light than of the continuum, the Fe-band centroid sits slightly towards the donor and follows it around the orbit. We measure it as a band-to-band offset, which removes any constant pointing error.
+
+\paragraph*{Per-photon precision.}
+We measure positions with \xrisalis\ as the peak of the coherence-weighted dirty image, found from the photons' fringe phases by Newton iteration; for structure much smaller than the beam this is the band's brightness-weighted centroid. Its error follows from the scatter of the fringe phases, and is checked against repeated simulations. The one-axis precision per photon, $\sigma_1$, is $\sim$490\,\uas\ (\bh) and $\sim$460\,\uas\ (\ns) in 5.9--7\,keV, and $\sim$530 and $\sim$600\,\uas\ in the two continuum bands (Table~\ref{tab:sigma1}). This is about an order of magnitude worse than $\lambda/(2\pi B)$ for the longest baseline ($\sim$40\,\uas\ at 1\,keV for 1\,m): most photons land many fringe orders from the centre of the pattern, where the detector's energy resolution washes out the fringes, so the fringe contrast per photon is low.
+
+\begin{table}
+  \caption{One-axis position precision per detected photon, $\sigma_1$ (\uas).}
+  \label{tab:sigma1}
+  \centering
+  \begin{tabular}{lcc}
+    \hline\hline
+    Band (keV) & \bh & \ns \\
+    \hline
+    0.5--1 & -- & 880 \\
+    1--2 & 580 & 590 \\
+    2--4 & 600 & 610 \\
+    4--5.9 & 500 & 480 \\
+    5.9--7 & 490 & 460 \\
+    7--10 & 450 & 460 \\
+    Continuum & 530 (3--5) & 600 (1--4) \\
+    \hline
+  \end{tabular}
+  \par\vspace{2pt}\parbox{\columnwidth}{\footnotesize\textit{Notes.} Rounded to 10\,\uas. The \bh\ has too few detected photons below 1\,keV for a useful measurement.}
+\end{table}
+
+\paragraph*{The signal.}
+Fig.~\ref{fig:centroid} shows the model's Fe-band centroid relative to the continuum centroid around the orbit. The shift is $\la$0.2\,\uas\ for the \bh\ and $\sim$0.1\,\uas\ for the \ns: the donor is $\sim$7--22\,\uas\ from the compact object, but its reflection is only $\sim$1~per~cent of the Fe-band counts, and the compact object, the thermal disc and its broad line all sit at the origin. In the \bh\ part of the shift ($\sim$0.1\,\uas) does not change with phase, because the large inclined disc reflects more from one side than the other.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/centroid_track}
+  \caption{Fe-band (5.9--7\,keV) minus continuum centroid of the models at 16 orbital phases. Left: on the sky, with the direction to the donor at phase 0.5 (grey). Right: size of the shift around the orbit.}
+  \label{fig:centroid}
+\end{figure*}
+
+\paragraph*{Forecast.}
+We fit the offsets $\vec\Delta_k$ measured at phases $\phi_k$ with $\vec\Delta_k = \vec c + s\,\vec p(\phi_k)$, where $\vec p$ is the model's orbital pattern, $s$ its amplitude (1 for the model), and the constant $\vec c$ absorbs any steady instrumental offset between the bands and the phase-independent part of the signal. Each visit's offset has an error of $(\sigma_{1,\mathrm{Fe}}^2/N_\mathrm{Fe} + \sigma_{1,\mathrm{c}}^2/N_\mathrm{c})^{1/2}$ per axis, where $N$ are the detected counts in each band. With the array's count rates ($\sim$130 and $\sim$810\,s$^{-1}$ in the Fe and continuum bands for the \bh; $\sim$100 and $\sim$4800\,s$^{-1}$ for the \ns), a 3$\sigma$ detection of the pattern with eight visits needs $\sim$0.35\,Ms per visit for the \bh\ ($\sim$3\,Ms in total) and $\sim$0.55\,Ms per visit for the \ns\ ($\sim$4.5\,Ms).
+
+\paragraph*{A simulated campaign.}
+We simulated eight 100\,ks visits per system through \xrisalis, rendering the model at the orbital phase of each 12.5\,ks segment so that the orbit moves during a visit, and drawing only the Fe-band photons. The continuum band, which has $\sim$50 times more photons, was not simulated in full; its error is added from the measured $\sigma_1$. Fig.~\ref{fig:campaign} shows the result. The fitted amplitudes are $0.53\pm0.74$ (\bh, $\chi^2=18.4$ for 13 degrees of freedom) and $1.98\pm0.89$ (\ns, $\chi^2=3.7$ for 13), consistent with both the model and zero, and with errors as forecast. The low $\chi^2$ for the \ns\ suggests that its quoted errors may be pessimistic; repeated campaigns would show this. % TODO: check with repeated campaigns
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/campaign}
+  \caption{Simulated campaigns of eight 100\,ks visits: Fe-band minus continuum offsets (East, top; North, bottom) with the fitted constant removed, the model's orbital pattern (solid) and the fitted pattern (dashed), for the \bh\ (left) and the \ns\ (right).}
+  \label{fig:campaign}
+\end{figure*}
+
+%--------------------------------------------------------------------------------------------
+\section{Requirements for an X-ray interferometer}
+\label{sec:requirements}
+
+The three observables point to different instrument requirements.
+
+\paragraph*{Imaging.}
+Resolving the binary needs baselines $B \ga \lambda/a$ with effective area in the band where the donor is brightest relative to the corona. At 6.4\,keV ($\lambda=1.94$\,\AA) this is $B\approx0.8$\,m for the \bh\ and $\approx2.4$\,m for the \ns; resolving the donor itself ($\sim$5--8\,\uas\ radius) needs $\sim$5--8\,m. In the Fe band the donor is $\sim$1.5~per~cent of the corona at $\phi=0.5$, so a dynamic range of $\ga$100 would suffice there, against $10^3$--$10^4$ in broad-band light. The simulated array has Fe-band area only on baselines $\le$0.37\,m.
+
+\paragraph*{Timing.}
+The echo is set by effective area and the corona's variability, not by angular resolution. With a few hundred cm$^2$ in the Fe band it needs Ms-scale exposures; it scales as for any timing instrument and is best done by a large-area timing mission. % TODO: confirm Fe-band area number
+
+\paragraph*{Spectro-astrometry.}
+The exposure for a given significance scales as $T \propto \sigma_1^2/A_\mathrm{eff}$ (assuming the Fe and continuum terms scale together). Two factors matter most. First, per-photon fringe contrast: $\sigma_1$ is an order of magnitude above $\lambda/(2\pi B)$, and reducing it tenfold would cut the $\sim$3\,Ms for the \bh\ to $\sim$30\,ks. Second, area at 6--7\,keV on the longer baselines, which reduces $\sigma_1$ and increases $N_\mathrm{Fe}$ at the same time. These gains are scalings of our simulations rather than simulations of other arrays. The method also sets a calibration requirement: any phase-dependent band-to-band offset must be controlled to below $\sim$0.1\,\uas\ over an orbit (days to weeks), while constant offsets are absorbed by the fit.
+
+\paragraph*{The series.}
+Later papers in this series will follow the same structure for other source classes, using the same framework (Section~\ref{sec:framework}) so that requirements can be compared between classes. % TODO: list planned papers (e.g. wind-fed HMXBs, AGN discs with kerrz/Gradus.jl)
+
+%--------------------------------------------------------------------------------------------
+\section{Conclusions}
+\label{sec:conclusions}
+
+We have set up time-dependent sky models of a black hole and a neutron star low-mass X-ray binary, with parameters and spectra representative of observed systems, and observed them with a simulated ten-baseline X-ray interferometer. Our main findings are:
+\begin{enumerate}
+  \item Both systems ($\sim$15--50\,\uas\ separations) are point sources for the $\sim$190\,\uas\ beam of the simulated array.
+  \item The donor's reflection is $\sim$1.5--2~per~cent of the corona in the Fe band at phase 0.5 and echoes the corona with delays of up to $\sim$85\,s (\ns) and $\sim$390\,s (\bh) around the orbit; detecting the echo needs Ms-scale exposures with this effective area.
+  \item The Fe-band centroid moves with the donor by $\la$0.2\,\uas. With per-photon precisions of $\sim$450--600\,\uas, a 3$\sigma$ detection needs $\sim$3--4.5\,Ms over eight orbital phases; a simulated $8\times100$\,ks campaign does not detect it, as forecast.
+  \item Imaging the binaries requires Fe-band area on $\sim$1--3\,m baselines; the astrometric route mainly requires better per-photon fringe contrast, more area at 6--7\,keV and sub-0.1\,\uas\ band-to-band stability.
+\end{enumerate}
+
+\section*{Data Availability}
+\label{sec:data}
+The models, simulations and notebooks are available at \url{https://github.com/X-ray-interferometry/lmxrbs-xri} % TODO: actual URL / Zenodo DOI
+under the MIT licence; they use \xrimodel\ and \xrisalis\ (\url{https://github.com/X-ray-interferometry}).
+
+\section*{Acknowledgements}
+TODO.
+
+
+\bibliographystyle{mnras}
+\bibliography{references}
+
+\bsp	% typesetting comment
+\label{lastpage}
+\end{document}

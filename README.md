@@ -15,6 +15,7 @@ Both systems are 7-50 µas across, far below the ~190 µas beam of the 10-baseli
 | `notebooks/01_systems.ipynb` | The systems, their spectra, the donor's reflection and its delay around the orbit, model images and XRISALIS reconstructions (with the model convolved with the dirty beam), response functions, variability, predicted CCFs |
 | `notebooks/02_astrometry.ipynb` | Per-photon position precision by band; the Fe-band minus continuum centroid around the orbit; forecast and a simulated campaign of eight 100 ks visits, fitted |
 | `scripts/simulate_campaign.py` | The campaign for notebook 2 (about four hours; writes `data/campaign_<target>.npz`) |
+| `paper/` | The paper draft and the scripts that make its figures; build commands in `paper/README.md` |
 | `tests/` | The CCF recovers an echo and matches its prediction; band-limited models keep their band; the folded fit recovers a known amplitude |
 
 Planned: echo timing with simulated light curves, exposures; the likelihoods are to be designed together.

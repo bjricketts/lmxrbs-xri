@@ -6,3 +6,15 @@ data/*
 !data/campaign_*.npz
 *.fits
 src/lmxrbs_xri/_version.py
+
+# paper: generated figures, numbers and PDFs (see paper/README.md)
+paper/figures/
+paper/**/*.pdf
+paper/**/*.png
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.fdb_latexmk
+paper/*.fls
