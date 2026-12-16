@@ -3,7 +3,7 @@
 The donor's reflection is a larger share of the light in the Fe band than in the
 continuum, so the Fe-band centroid sits slightly towards the donor and follows it around
 the orbit. These functions give the model's centroids (truth), simulate the centroid an
-observation measures from its photons' fringe phases (``xrisalis.recipes.position_sums``),
+observation measures from its photons' fringe phases (``xrisalis.evaluate.position_sums``),
 and fit the measured offsets around the orbit with the model's orbital pattern plus a
 constant (instrumental) offset.
 """
@@ -14,6 +14,7 @@ import copy
 
 import numpy as np
 import xrimodel as xm
+from xrisalis import evaluate as xe
 from xrisalis import generate_photons, redistribute
 from xrisalis import recipes as xr
 from xrisalis.sources import XrimodelSource
@@ -58,7 +59,7 @@ def measure(model, exposure, band, true_band, setup=None, chunk=2e4, seed=0):
     model's reference position (the compact object). Only photons with true energies in
     ``true_band`` are drawn; the exposure is simulated in chunks of ``chunk`` s whose
     position sums are added. Returns (east, north, cov, n) as
-    ``xrisalis.recipes.position_from_sums``."""
+    ``xrisalis.evaluate.position_from_sums``."""
     setup = xr.bundled() if setup is None else setup
     m = band_limited(model, *true_band)
     total = None
@@ -67,11 +68,12 @@ def measure(model, exposure, band, true_band, setup=None, chunk=2e4, seed=0):
         dt = min(chunk, exposure - t_done)
         ph = generate_photons(XrimodelSource(m), setup.arf, dt, seed=seed + 2 * k)
         ev = redistribute(ph, setup.instrument, setup.rmf, seed=seed + 2 * k + 1)
-        s = xr.position_sums(ev, setup, energy_kev=band, phase_center=(model.ra, model.dec))
-        total = s if total is None else xr.add_sums(total, s)
+        s = xe.position_sums(*xr.visibilities(ev, setup, energy_kev=band,
+                                              phase_center=(model.ra, model.dec)))
+        total = s if total is None else xe.add_sums(total, s)
         t_done += dt
         k += 1
-    return xr.position_from_sums(total)
+    return xe.position_from_sums(total)
 
 
 def fold_fit(offsets, covs, pattern):

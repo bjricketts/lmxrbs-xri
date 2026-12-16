@@ -25,4 +25,4 @@ Planned: echo timing with simulated light curves, exposures; the likelihoods are
 pip install -e ".[dev]"
 ```
 
-This pulls xrimodel (with its JAX engine), XRISALIS from its `xrimodel-integration` branch and `xspectrampoline` (XSPEC models: Cyg X-2's compTT, pexmon reflection; GPL-3.0-or-later). Notebooks are committed executed; `notebooks/make_*.py` rebuild them.
+This pulls xrimodel (with its JAX engine), XRISALIS from its `main` branch and `xspectrampoline` (XSPEC models: Cyg X-2's compTT, pexmon reflection; GPL-3.0-or-later). Notebooks are committed executed; `notebooks/make_*.py` rebuild them.

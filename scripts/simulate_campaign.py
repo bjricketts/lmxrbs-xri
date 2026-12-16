@@ -19,6 +19,7 @@ import warnings
 from pathlib import Path
 
 import numpy as np
+from xrisalis import evaluate as xe
 from xrisalis import generate_photons, redistribute
 from xrisalis import recipes as xr
 from xrisalis.sources import XrimodelSource
@@ -36,7 +37,8 @@ def sums(model, band, true_band, exposure, setup, seed):
     ph = generate_photons(XrimodelSource(band_limited(model, *true_band)), setup.arf, exposure,
                           seed=seed)
     ev = redistribute(ph, setup.instrument, setup.rmf, seed=seed + 1)
-    return xr.position_sums(ev, setup, energy_kev=band, phase_center=(model.ra, model.dec))
+    return xe.position_sums(*xr.visibilities(ev, setup, energy_kev=band,
+                                             phase_center=(model.ra, model.dec)))
 
 
 def main():
@@ -57,7 +59,7 @@ def main():
         out = DATA / f"campaign_{name}.npz"
         # the continuum band's per-photon precision, from a short stretch at phase 0
         m = t.scene(0.0).render()
-        _, _, c_cov, c_n = xr.position_from_sums(sums(m, cont, cont_true, 200.0, setup, 999))
+        _, _, c_cov, c_n = xe.position_from_sums(sums(m, cont, cont_true, 200.0, setup, 999))
         c_rate = centroid(m, cont)[2]
         rows = []
         if out.exists():  # resume: keep the visits already simulated with these settings
@@ -75,11 +77,11 @@ def main():
                 m = t.scene(ph % 1.0).render()
                 s = sums(m, FE, FE_TRUE, args.visit / n_chunks, setup,
                          seed=args.seed + 1000 * i + 2 * k)
-                total = s if total is None else xr.add_sums(total, s)
+                total = s if total is None else xe.add_sums(total, s)
                 fe_c.append(centroid(m, FE)[:2])
                 cont_c.append(centroid(m, cont)[:2])
                 rate.append(centroid(m, FE)[2])
-            east, north, cov, n = xr.position_from_sums(total)
+            east, north, cov, n = xe.position_from_sums(total)
             rows.append((ph0, east, north, *cov.ravel(), n, *np.mean(fe_c, 0),
                          *np.mean(cont_c, 0), np.mean(rate)))
             print(f"{name} phase {ph0:.3f}: Fe centroid ({east:.3f}, {north:.3f}) "

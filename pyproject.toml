@@ -10,7 +10,7 @@ dependencies = [
     "scipy>=1.13",
     "matplotlib>=3.9",
     "xrimodel[engine] @ git+https://github.com/X-ray-interferometry/xrimodel.git",
-    "xrisalis @ git+https://github.com/X-ray-interferometry/XRISALIS.git@xrimodel-integration",
+    "xrisalis @ git+https://github.com/X-ray-interferometry/XRISALIS.git@main",
     # XSPEC models (compTT for Cyg X-2, pexmon reflection); GPL-3.0-or-later
     "xspectrampoline",
 ]
