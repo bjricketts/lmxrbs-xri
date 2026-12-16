@@ -1,14 +1,16 @@
 """Simulate a phase-folded spectro-astrometry campaign through XRISALIS.
 
-For each target: visits of ``--visit`` s centred on ``--n-phases`` orbital phases. Each
-visit is simulated in sub-chunks rendered at their own phase (the orbit moves during a
-visit), with only Fe-band photons drawn; their fringe-phase position sums are added. The
-continuum (reference) band is not simulated in full (it has ~50 times the photons):
-its per-photon precision is measured on a short stretch and its error added in the fit.
+For each target (``grs``, ``cx2``) or generic paper model (``bh``, ``ns``): visits of
+``--visit`` s centred on ``--n-phases`` orbital phases. Each visit is simulated in
+sub-chunks rendered at their own phase (the orbit moves during a visit), with only Fe-band
+photons drawn; their fringe-phase position sums are added. The continuum (reference) band
+is not simulated in full (it has ~50 times the photons): its per-photon precision is
+measured on a short stretch and its error added in the fit.
 
 Writes data/campaign_<target>.npz. Usage:
 
     python scripts/simulate_campaign.py [--targets grs cx2] [--visit 1e5] [--n-phases 8]
+    python scripts/simulate_campaign.py --targets bh ns     # the paper's generic models
 """
 
 from __future__ import annotations
@@ -24,11 +26,13 @@ from xrisalis import generate_photons, redistribute
 from xrisalis import recipes as xr
 from xrisalis.sources import XrimodelSource
 
-from lmxrbs_xri import TARGETS
+from lmxrbs_xri import MODELS, TARGETS
 from lmxrbs_xri.astrometry import band_limited, centroid
 
 FE, FE_TRUE = (5.9, 7.0), (5.6, 7.3)
 CONT = {"grs": ((3.0, 5.0), (2.7, 5.3)), "cx2": ((1.0, 4.0), (0.8, 4.3))}
+CONT.update(bh=CONT["grs"], ns=CONT["cx2"])
+SYSTEMS = {**TARGETS, **MODELS}
 DATA = Path(__file__).resolve().parents[1] / "data"
 warnings.filterwarnings("ignore")
 
@@ -52,7 +56,7 @@ def main():
     setup = xr.bundled()
     DATA.mkdir(exist_ok=True)
     for name in args.targets:
-        t = TARGETS[name]
+        t = SYSTEMS[name]
         cont, cont_true = CONT[name]
         visit_phase = args.visit / (t.period_days * 86400.0)
         phases = np.arange(args.n_phases) / args.n_phases
