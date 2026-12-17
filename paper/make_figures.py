@@ -605,6 +605,7 @@ def fig_campaign(orbit):
 
 TIMING_DT = {"bh": 4.0, "ns": 2.0}  # CCF bins (s), as the analytic estimate
 TIMING_SEG = (1000.0, 4000.0)  # segment lengths (s); the first is the paper's
+TIMING_FIG_SEG = 4000.0  # segment length (s) of the figure, the fit the text leads with
 
 
 def _visit_lightcurves(counts, r, n_seg):
@@ -694,7 +695,7 @@ def timing_analysis(su):
 
 
 def fig_timing(timing):
-    seg = TIMING_SEG[0]
+    seg = TIMING_FIG_SEG
     done = [t for t in MODELS if t.name in timing]  # models with visits at two phases
     fig, ax = plt.subplots(2, len(done), figsize=(FULL / 2 * max(len(done), 1.4), 4.2),
                            sharex="col", squeeze=False)
@@ -727,8 +728,7 @@ def fig_timing(timing):
                label=f"fit: {s['amplitude']:.2f} $\\pm$ {s['amplitude_err']:.2f} $\\times$ analytic")
         a.axhline(0, color="0.8", lw=0.6)
         a.set_xlabel("Lag of the Fe band (s)")
-        ax[0, j].text(0.03, 0.92, f"{t.label}: {CONT[t.name][0]:g}–{CONT[t.name][1]:g} keV "
-                      f"vs {FE[0]}–{FE[1]} keV", transform=ax[0, j].transAxes)
+        ax[0, j].text(0.03, 0.92, t.label, transform=ax[0, j].transAxes)
         ax[0, j].legend(frameon=False, fontsize=6, loc="center right")
         a.legend(frameon=False, fontsize=6, loc="lower right")
     ax[0, 0].set_ylabel("CCF")
