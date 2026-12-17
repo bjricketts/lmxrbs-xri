@@ -4,7 +4,7 @@ prediction matches the measured CCF within its errors."""
 import numpy as np
 import xrimodel as xm
 
-from lmxrbs_xri.timing import ccf, centroid_lag, predicted_ccf
+from lmxrbs_xri.timing import ccf, centroid_lag, predicted_ccf, segment_ccfs
 
 
 def _psd(f):
@@ -31,3 +31,13 @@ def test_ccf_echo_lag_and_prediction():
     echo = rng.poisson(dt * ry_echo * drv(t - tau) * 40)
     lags, c, _, _ = ccf(x, echo, n_seg=1000, max_lag=60)
     assert abs(centroid_lag(lags, c) * dt - tau) < 2 * dt
+
+
+def test_segment_ccfs_average_to_ccf():
+    rng = np.random.default_rng(3)
+    x, y = rng.poisson(20.0, 5000), rng.poisson(10.0, 5000)
+    lags, c, err, m = ccf(x, y, n_seg=400, max_lag=50)
+    lags2, segs = segment_ccfs(x, y, n_seg=400, max_lag=50)
+    assert segs.shape == (m, lags.size) and np.array_equal(lags, lags2)
+    assert np.allclose(segs.mean(0), c)
+    assert np.allclose(segs.std(0, ddof=1) / np.sqrt(m), err)

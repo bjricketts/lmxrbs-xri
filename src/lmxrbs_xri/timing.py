@@ -38,13 +38,13 @@ def _segments(x, n_seg):
     return x[: n * n_seg].reshape(n, n_seg)
 
 
-def ccf(x, y, n_seg, max_lag):
-    """Segment-averaged cross-correlation coefficient of light curves ``x`` and ``y``
-    (counts per bin) at lags -max_lag..max_lag bins, from segments of ``n_seg`` bins: the
-    cross-covariance averaged over mean-subtracted segments (each lag's sum divided by the
-    number of overlapping bins), over the square root of the product of the mean
-    variances. Returns (lags in bins,
-    mean CCF, standard error of the mean over segments, number of segments)."""
+def segment_ccfs(x, y, n_seg, max_lag):
+    """The per-segment terms :func:`ccf` averages: for each segment of ``n_seg`` bins, its
+    mean-subtracted cross-covariance at lags -max_lag..max_lag bins (each lag's sum divided
+    by the number of overlapping bins), over the square root of the product of the
+    variances averaged over all segments. Returns (lags in bins, array (n_segments, n_lags)).
+    Their mean is the CCF; statistics of the segments (e.g. a template fit per segment)
+    carry the correlation between lags."""
     xs, ys = _segments(np.asarray(x, float), n_seg), _segments(np.asarray(y, float), n_seg)
     xs = xs - xs.mean(axis=1, keepdims=True)
     ys = ys - ys.mean(axis=1, keepdims=True)
@@ -52,9 +52,19 @@ def ccf(x, y, n_seg, max_lag):
     cross = np.fft.irfft(np.conj(np.fft.rfft(xs, nfft)) * np.fft.rfft(ys, nfft), nfft)
     lags = np.arange(-max_lag, max_lag + 1)
     cov = cross[:, lags % nfft] / (n_seg - np.abs(lags))[None, :]
-    norm = np.sqrt(np.mean(xs**2) * np.mean(ys**2))
-    m = cov.shape[0]
-    return lags, cov.mean(axis=0) / norm, cov.std(axis=0, ddof=1) / np.sqrt(m) / norm, m
+    return lags, cov / np.sqrt(np.mean(xs**2) * np.mean(ys**2))
+
+
+def ccf(x, y, n_seg, max_lag):
+    """Segment-averaged cross-correlation coefficient of light curves ``x`` and ``y``
+    (counts per bin) at lags -max_lag..max_lag bins, from segments of ``n_seg`` bins: the
+    cross-covariance averaged over mean-subtracted segments (each lag's sum divided by the
+    number of overlapping bins), over the square root of the product of the mean
+    variances. Returns (lags in bins,
+    mean CCF, standard error of the mean over segments, number of segments)."""
+    lags, c = segment_ccfs(x, y, n_seg, max_lag)
+    m = c.shape[0]
+    return lags, c.mean(axis=0), c.std(axis=0, ddof=1) / np.sqrt(m), m
 
 
 def centroid_lag(lags, c, frac=0.8):
@@ -178,5 +188,5 @@ def simulate_lightcurves(model, bands, dt, t_total, arf, rmf, chunk=1000.0, seed
     return edges[:-1], counts
 
 
-__all__ = ["band_lightcurves", "band_rates", "ccf", "centroid_lag", "predicted_ccf",
+__all__ = ["band_lightcurves", "band_rates", "ccf", "centroid_lag", "predicted_ccf", "segment_ccfs",
            "simulate_lightcurves"]
