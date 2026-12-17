@@ -2,7 +2,9 @@
 
 A cut through an X-ray binary in the plane that contains the line of sight: a lamp (the
 corona), a Roche-lobe body (the donor), a flared-disc body and an optically thin volume,
-with rays towards the observer, their samples and a sample's path to the lamp. Not to
+with rays towards the observer, their three sets of samples (even, clustered in the
+volume, equi-angular about the lamp), and a sample's path to the lamp with its scattering
+angle. Not to
 scale. Needs only numpy and matplotlib:
 
     python paper/make_schematic.py
@@ -15,7 +17,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
-from matplotlib.patches import Ellipse, Polygon  # noqa: E402
+from matplotlib.patches import Arc, Ellipse, Polygon  # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "figures"
 plt.rcParams.update({"font.size": 7, "font.family": "serif", "mathtext.fontset": "stix",
@@ -113,6 +115,22 @@ def main():
                     zorder=4)
             ax.text(0.5 * samp[0] + 0.02, 0.5 * samp[1] + 0.035, r"$d$", color="#d62728",
                     fontsize=7)
+            # scattering angle theta between the lamp's light and the line of sight
+            u = samp / np.hypot(*samp)
+            a0, a1 = np.degrees(np.arctan2(u[1], u[0])), np.degrees(np.arctan2(n[1], n[0]))
+            ax.add_patch(Arc(samp, 0.16, 0.16, theta1=min(a0, a1), theta2=max(a0, a1),
+                             color="#d62728", lw=0.6, zorder=5))
+            mid = np.radians(0.5 * (a0 + a1))
+            ax.text(samp[0] + 0.11 * np.cos(mid), samp[1] + 0.11 * np.sin(mid), r"$\theta$",
+                    color="#d62728", fontsize=7, ha="center", va="center")
+        if k in (0, 1, 2):  # equi-angular samples about the lamp (Kulla & Fajardo 2012)
+            s0 = -p0 @ n  # closest approach to the lamp at the origin
+            dist = np.hypot(*(p0 + s0 * n))
+            lo, hi = np.arctan((-s_back - s0) / dist), np.arctan((s_max - s0) / dist)
+            sa = s0 + dist * np.tan(np.linspace(lo, hi, 11)[1:-1])
+            sa = sa[sa > s_front]  # only in front of the first body crossed
+            pa = p0 + sa[:, None] * n
+            ax.plot(pa[:, 0], pa[:, 1], "o", ms=1.6, color="#ff7f0e", zorder=4)
 
     # the hit point: incident and emitted directions
     if hit is not None:
