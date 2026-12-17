@@ -4,6 +4,9 @@ __pycache__/
 .ipynb_checkpoints/
 data/*
 !data/campaign_*.npz
+!data/forecast/
+data/forecast/*
+!data/forecast/campaign_*.npz
 *.fits
 src/lmxrbs_xri/_version.py
 

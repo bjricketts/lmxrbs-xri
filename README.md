@@ -14,7 +14,8 @@ Both systems are 7-50 µas across, far below the ~190 µas beam of the 10-baseli
 | `src/lmxrbs_xri/timing.py` | Band light curves, segment-averaged CCFs, the CCF predicted from a model's transfer functions, chunked light-curve simulation through an ARF and RMF |
 | `notebooks/01_systems.ipynb` | The systems, their spectra, the donor's reflection and its delay around the orbit, model images and XRISALIS reconstructions (with the model convolved with the dirty beam), response functions, variability, predicted CCFs |
 | `notebooks/02_astrometry.ipynb` | Per-photon position precision by band; the Fe-band minus continuum centroid around the orbit; forecast and a simulated campaign of eight 100 ks visits, fitted |
-| `scripts/simulate_campaign.py` | The campaign for notebook 2 (about four hours; writes `data/campaign_<target>.npz`) |
+| `scripts/simulate_campaign.py` | The campaign, one row per 12.5 ks chunk at its own phase (about four hours; writes `data/campaign_<target>_chunks.npz`; notebook 2 still reads the older per-visit `data/campaign_<target>.npz`) |
+| `scripts/simulate_timing.py` | Continuous visits for the donor's echo: band light curves from photons drawn on the array's total effective area with the corona's variability (about 2 h for 2 x 10 x 100 ks; writes `data/timing_<model>.npz`, not tracked) |
 | `paper/` | The paper draft and the scripts that make its figures; build commands in `paper/README.md` |
 | `tests/` | The CCF recovers an echo and matches its prediction; band-limited models keep their band; the folded fit recovers a known amplitude |
 
